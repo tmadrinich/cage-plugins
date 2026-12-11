@@ -55,7 +55,7 @@ public:
         {
             const float mag = work[(size_t) b] * norm;
             const float p = mag * mag + 1.0e-12f;
-            fast[(size_t) b] = 0.65f * fast[(size_t) b] + 0.35f * p;
+            fast[(size_t) b] = 0.8f * fast[(size_t) b] + 0.2f * p;
             if (active)
                 slow[(size_t) b] = 0.985f * slow[(size_t) b] + 0.015f * p; // ~2 s average
         }

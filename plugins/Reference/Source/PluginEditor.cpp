@@ -15,7 +15,7 @@ constexpr Band kBands[] = {
 };
 
 constexpr float kMinHz = 20.0f, kMaxHz = 20000.0f;
-constexpr float kTopDb = 0.0f, kBottomDb = -72.0f;
+constexpr float kTopDb = -12.0f, kBottomDb = -78.0f;
 
 juce::Font font (float size, bool bold = false)
 {
@@ -152,7 +152,7 @@ void CageReferenceEditor::paint (juce::Graphics& g)
     g.drawText ("CAGE REFERENCE", h.removeFromTop (28), juce::Justification::left);
     g.setColour (colours::textDim);
     g.setFont (font (11.0f));
-    g.drawText ("THE CAGE  \xc2\xb7  BULLPEN RECORDS", h, juce::Justification::left);
+    g.drawText (juce::String (juce::CharPointer_UTF8 ("THE CAGE  \xc2\xb7  BULLPEN RECORDS")), h, juce::Justification::left);
 
     {
         auto status = headerArea.withTrimmedLeft (headerArea.getWidth() - 460);
@@ -318,14 +318,26 @@ juce::Path CageReferenceEditor::spectrumPath (const SpectrumAnalyser& spec, floa
     bool started = false;
     for (float x = r.getX(); x <= r.getRight(); x += 2.0f)
     {
-        // 1/6-octave smoothing window around this pixel's frequency
+        // 1/3-octave smoothing; interpolate between bins where the window is narrower than a bin
         const float f = xToFreq (x, r);
-        const int lo = juce::jlimit (1, SpectrumAnalyser::numBins - 1, (int) std::floor (f * 0.944f / binHz));
-        const int hi = juce::jlimit (lo + 1, SpectrumAnalyser::numBins, (int) std::ceil (f * 1.059f / binHz));
-        float sum = 0.0f;
-        for (int b = lo; b < hi; ++b)
-            sum += spec.fastPower (b);
-        const float pow = sum / (float) (hi - lo) * gainPow;
+        const float flo = f * 0.891f / (float) binHz, fhi = f * 1.122f / (float) binHz;
+        float pow;
+        if (fhi - flo < 2.0f)
+        {
+            const float pos = juce::jlimit (1.0f, (float) SpectrumAnalyser::numBins - 2.0f, f / (float) binHz);
+            const int b = (int) pos;
+            const float t = pos - (float) b;
+            pow = (spec.fastPower (b) * (1.0f - t) + spec.fastPower (b + 1) * t) * gainPow;
+        }
+        else
+        {
+            const int lo = juce::jlimit (1, SpectrumAnalyser::numBins - 1, (int) flo);
+            const int hi = juce::jlimit (lo + 1, SpectrumAnalyser::numBins, (int) std::ceil (fhi));
+            float sum = 0.0f;
+            for (int b = lo; b < hi; ++b)
+                sum += spec.fastPower (b);
+            pow = sum / (float) (hi - lo) * gainPow;
+        }
 
         // +3 dB/octave tilt around 1 kHz so a balanced mix reads roughly flat
         const float db = 10.0f * std::log10 (pow + 1.0e-12f) + 3.0f * std::log2 (f / 1000.0f);
@@ -381,6 +393,15 @@ void CageReferenceEditor::drawSpectrum (juce::Graphics& g, juce::Rectangle<int> 
         g.strokePath (refPath, juce::PathStrokeType (2.0f));
     }
     auto mixPath = spectrumPath (mixSpec, 0.0f, r);
+    {
+        juce::Path fill (mixPath);
+        fill.lineTo (r.getRight(), r.getBottom());
+        fill.lineTo (r.getX(), r.getBottom());
+        fill.closeSubPath();
+        g.setGradientFill (juce::ColourGradient (colours::mix.withAlpha (0.18f), 0, r.getY(),
+                                                 colours::mix.withAlpha (0.0f), 0, r.getBottom(), false));
+        g.fillPath (fill);
+    }
     g.setColour (colours::mix);
     g.strokePath (mixPath, juce::PathStrokeType (2.0f));
 
