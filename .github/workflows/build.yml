@@ -26,13 +26,13 @@ jobs:
         run: cmake --build build --config Release -- -quiet
 
       - name: Run meter tests
-        run: find build/tests -type f -perm +111 -name CageMeterTests -exec {} \;
+        run: build/tests/CageMeterTests_artefacts/Release/CageMeterTests
 
       - name: Collect + ad-hoc sign
         run: |
           mkdir -p dist/Components dist/VST3
-          find build/plugins -path "*Release/AU/*.component" -maxdepth 6 -exec cp -R {} dist/Components/ \;
-          find build/plugins -path "*Release/VST3/*.vst3" -maxdepth 6 -exec cp -R {} dist/VST3/ \;
+          cp -R build/plugins/*/*_artefacts/Release/AU/*.component dist/Components/
+          cp -R build/plugins/*/*_artefacts/Release/VST3/*.vst3 dist/VST3/
           for p in dist/Components/*.component dist/VST3/*.vst3; do codesign --force --deep -s - "$p"; done
           cp docs/INSTALL.md dist/
           ls -R dist | head -50
